@@ -252,6 +252,9 @@ final class Magnifier: NSObject, SCStreamOutput, SCStreamDelegate {
     }
 
     func start() {
+        // Transparent until the first frame is drawn, so the lens doesn't flash black.
+        // It still counts as on screen, so the capture can find it and leave it out.
+        panel.alphaValue = 0
         panel.orderFrontRegardless()
 
         timer = Timer(timeInterval: 1.0 / 120.0, repeats: true) { [weak self] _ in self?.tick() }
@@ -376,6 +379,7 @@ final class Magnifier: NSObject, SCStreamOutput, SCStreamDelegate {
         CATransaction.setDisableActions(true)
         imageLayer.contents = image
         CATransaction.commit()
+        if panel.alphaValue == 0 { panel.alphaValue = 1 }
     }
 
     /// Color of the pixel under the cursor tip, which sits just below-right of the mouse location.

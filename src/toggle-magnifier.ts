@@ -1,7 +1,9 @@
-import { showHUD } from "@raycast/api";
+import { closeMainWindow, showHUD } from "@raycast/api";
 import { PERMISSION_MESSAGE, runningPid, startMagnifier, stopMagnifier } from "./magnifier";
 
 export default async function Command() {
+  // Close right away; starting the lens waits 0.8s to catch launch failures.
+  await closeMainWindow();
   const pid = runningPid();
   if (pid) {
     stopMagnifier(pid);
