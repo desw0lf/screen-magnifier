@@ -164,6 +164,8 @@ final class Magnifier: NSObject, SCStreamOutput, SCStreamDelegate {
     private let lock = NSLock()
     private var latestFrame: CIImage?
     private var hasNewFrame = false
+    /// Frames from any other stream (one being retired) are dropped.
+    private var activeStream: ObjectIdentifier?
 
     private var lastMouse = NSPoint(x: -1, y: -1)
     private var timer: Timer?
@@ -403,6 +405,7 @@ final class Magnifier: NSObject, SCStreamOutput, SCStreamDelegate {
 
         lock.lock()
         latestFrame = nil
+        activeStream = nil
         lock.unlock()
 
         let old = stream
@@ -436,6 +439,9 @@ final class Magnifier: NSObject, SCStreamOutput, SCStreamDelegate {
 
                 let stream = SCStream(filter: filter, configuration: config, delegate: self)
                 try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: self.frameQueue)
+                self.lock.lock()
+                if generation == self.streamGeneration { self.activeStream = ObjectIdentifier(stream) }
+                self.lock.unlock()
                 try await stream.startCapture()
 
                 if generation == self.streamGeneration {
@@ -462,9 +468,10 @@ final class Magnifier: NSObject, SCStreamOutput, SCStreamDelegate {
 
         let image = CIImage(cvPixelBuffer: pixelBuffer)
         lock.lock()
+        defer { lock.unlock() }
+        guard activeStream == ObjectIdentifier(stream) else { return }
         latestFrame = image
         hasNewFrame = true
-        lock.unlock()
     }
 
     func stream(_ stream: SCStream, didStopWithError error: Error) {
